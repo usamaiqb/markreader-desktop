@@ -4,6 +4,29 @@ All notable changes to this project are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com) and this project
 adheres to [Semantic Versioning](https://semver.org).
 
+## [0.2.1] - 2026-12-04
+
+### Changed
+- Find keeps your place while you type. Typing a query highlights and counts every match and
+  marks the nearest one, but no longer jumps to the first match in the document. Enter and
+  next / previous move between matches, starting from where you are reading.
+- Mermaid subgraphs are drawn with an outline on the page background, so nested subgraphs no
+  longer disappear, and their titles move clear of edges that would cross them, as in VS
+  Code's preview.
+- Headings no longer show a `#` link on hover, as in VS Code's preview. Links to a heading
+  (`[text](#section)`) and the outline still work.
+- In a narrow window, the document's side margin is 16px instead of 32px.
+- The icon's arrow is green, to match MarkReader for Android.
+- Linux: the AppStream ID is now `io.github.usamaiqb.markreader-desktop`.
+
+### Fixed
+- Find no longer fails on a query with very many matches, such as a single letter in a large
+  document.
+- Local images written as HTML (`<img>` and `<picture>`, as most READMEs do) now load, the same
+  as Markdown images.
+- A live reload right after a tab is restored no longer resets its scroll position, and
+  switching tabs saves the right position.
+
 ## [0.2.0] - 2026-11-05
 
 ### Added
