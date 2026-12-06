@@ -4,6 +4,16 @@ All notable changes to this project are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com) and this project
 adheres to [Semantic Versioning](https://semver.org).
 
+## [0.2.2] - 2026-12-06
+
+### Changed
+- New app icon: a stack of three documents on a green tile replaces the M and arrow.
+
+### Fixed
+- The tab strip's scrollbar looks like VS Code's again: a thin 3px bar that shows only while the
+  pointer is over the tabs. It had become a native scrollbar with arrow buttons, a white track
+  in the dark theme, and 11px taken from the tabs.
+
 ## [0.2.1] - 2026-12-04
 
 ### Changed
