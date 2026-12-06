@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="build/icon.svg" width="160" height="160" alt="MarkReader icon">
+</p>
+
 <h1 align="center">MarkReader</h1>
 
 <p align="center">
