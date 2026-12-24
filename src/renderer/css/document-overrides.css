@@ -169,6 +169,11 @@ th {
 	color: var(--vscode-editorError-foreground);
 }
 
+/* Upstream's `markdown-math`: KaTeX clips its accessible MathML to 1px; contain paint on resize. */
+.katex .katex-mathml {
+	contain: paint;
+}
+
 /* Task lists, which markdown-it emits as plain checkbox inputs. */
 .markdown-body input[type="checkbox"] {
 	margin: 0 0.35em 0.15em 0;

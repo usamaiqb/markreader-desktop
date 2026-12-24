@@ -26,8 +26,8 @@
  *  and the three properties that genuinely deviate are logical-property overrides in
  *  `document-overrides.css`.
  *
- *  The upstream diff was last run against `microsoft/vscode` `main` at `aa078fca7d0`
- *  (2026-11-05): all of them are byte-identical to it, so the hashes below are upstream's own.
+ *  The upstream diff was last run against `microsoft/vscode` `main` at `dd131e0a25e`
+ *  (2026-12-24): all of them are byte-identical to it, so the hashes below are upstream's own.
  *
  *  Raw bytes are hashed rather than normalized text, which `.gitattributes` makes safe: it
  *  pins `eol=lf` for exactly these files, since a Windows clone would otherwise get CRLF and
@@ -78,8 +78,8 @@ const VENDORED: readonly VendoredFile[] = [
 	{
 		path: 'src/renderer/mermaid/vsCodeTheme.ts',
 		origin: 'extensions/mermaid-markdown-features/preview-src/shared/vsCodeTheme.ts',
-		bytes: 9655,
-		sha256: '61dccb63c90341d202257f105dfca31c7ab4eaa88086a4c2bbcf64c6fd710d41',
+		bytes: 10283,
+		sha256: 'beff7282c6efb88430c85b67e1d3e7399efaedfbb9d85a34298a2281253bfe8d',
 	},
 	{
 		path: 'src/renderer/mermaid/subgraphTitles.ts',
@@ -90,8 +90,8 @@ const VENDORED: readonly VendoredFile[] = [
 	{
 		path: 'src/renderer/mermaid/config.ts',
 		origin: 'extensions/mermaid-markdown-features/preview-src/shared/config.ts',
-		bytes: 832,
-		sha256: '46c436ad7731e91efbc3eb8e073e5201bd41f301edf3e543cf6614f9956d4fd4',
+		bytes: 871,
+		sha256: '69c56cf50d9b7ddbf052a68c495196f3e8b938c014bd20343beb7f5cdabe20f9',
 	},
 	{
 		path: 'src/renderer/mermaid/disposable.ts',
