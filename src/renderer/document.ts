@@ -552,7 +552,7 @@ export class DocumentView {
 		const walker = document.createTreeWalker(this.root, NodeFilter.SHOW_TEXT, {
 			acceptNode: node => {
 				const parent = node.parentElement;
-				if (!parent || parent.closest('.code-block-copy-button, script, style')) {
+				if (!parent || parent.closest('.code-block-copy-button, [data-find-ignore], script, style')) {
 					return NodeFilter.FILTER_REJECT;
 				}
 				return node.nodeValue && node.nodeValue.trim().length > 0

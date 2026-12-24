@@ -107,11 +107,17 @@ describe('FormatResolver', () => {
 		expect(resolver.canOpen('/a/archive.zip')).toBe(false);
 	});
 
-	it('default resolver matches markdown extensions and resolves virtual documents', () => {
+	it('default resolver routes markdown, code/text, virtual docs, and binary links', () => {
 		const resolver = createDefaultFormatResolver();
 		expect(resolver.resolve({ path: '/notes/a.md' })?.id).toBe('markdown');
 		expect(resolver.resolve({ path: 'About MarkReader', format: 'markdown' })?.id).toBe('markdown');
+		expect(resolver.resolve({ path: '/src/main.rs' })?.id).toBe('code');
+		expect(resolver.resolve({ path: '/notes/todo.txt' })?.id).toBe('code');
+		expect(resolver.resolve({ path: '/repo/Makefile' })?.id).toBe('code');
+		expect(resolver.resolve({ path: '/tmp/no-ext' })?.id).toBe('code');
 		expect(resolver.canOpen('/notes/a.markdown')).toBe(true);
+		expect(resolver.canOpen('/src/main.rs')).toBe(true);
+		expect(resolver.canOpen('/notes/todo.txt')).toBe(true);
 		expect(resolver.canOpen('/notes/image.png')).toBe(false);
 	});
 });

@@ -457,7 +457,8 @@ body.has-outline #viewer {
 	margin: 0 auto;
 }
 
-body.full-width #content {
+body.full-width #content,
+#content:has(> [data-viewer="code"]) {
 	max-width: none;
 }
 
