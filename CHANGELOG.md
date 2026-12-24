@@ -4,6 +4,28 @@ All notable changes to this project are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com) and this project
 adheres to [Semantic Versioning](https://semver.org).
 
+## [0.3.0] - 2026-12-24
+
+### Added
+- Source code and plain-text viewer: open source code, config, log, and plain-text files
+  alongside Markdown. Highlighting covers 59 languages with VS Code's Dark+ and Light+ TextMate
+  themes (via Shiki) and switches themes immediately.
+- Code view displays line numbers (excluded from selection, copy, and find) and a header bar
+  with the detected language, line count, and a Copy button. Languages are detected from file
+  extensions, common filenames (such as `Makefile`, `Dockerfile`, and `.gitignore`), or shebang
+  lines; files over 512 KB or 10,000 lines render as plain text to stay responsive.
+- Open dialog, folder sidebar, drag-and-drop, command line, and OS file associations now accept
+  supported code, config, and plain-text files in addition to Markdown. Binary files opened
+  through All Files or drag-and-drop are rejected with an error instead of showing garbled text.
+- Collapsible folder tree in the sidebar, with folders listed before files at each level.
+  Opening a file expands its parent folders and scrolls it into view; typing in the filter box
+  switches to a flat list of matching paths.
+
+### Fixed
+- Mermaid diagrams keep their theme colors under Windows high-contrast forced colors, and
+  sequence diagram activation boxes now draw a visible outline when their fill matches the
+  background.
+
 ## [0.2.2] - 2026-12-06
 
 ### Changed
