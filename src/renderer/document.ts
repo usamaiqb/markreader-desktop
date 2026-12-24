@@ -500,8 +500,10 @@ export class DocumentView {
 		mermaid.initialize({
 			startOnLoad: false,
 			// Upstream's `buildMermaidConfig`: room above subgraph nodes for the title band that
-			// `placeSubgraphTitlesIn` below moves titles within.
+			// `placeSubgraphTitlesIn` below moves titles within, and keep labels in theme colors
+			// under Windows high-contrast forced colors.
 			flowchart: { subGraphTitleMargin: { ...subgraphTitleMargin } },
+			themeCSS: '* { forced-color-adjust: none; }',
 			...this.mermaidTheme.resolveMermaidTheme(MERMAID_THEME_CONFIG),
 			securityLevel: 'strict',
 			// Without this, a diagram that fails to parse leaves mermaid's "Syntax error in text"

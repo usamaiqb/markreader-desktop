@@ -45,7 +45,7 @@ local deviation belongs.
 
 `test/unit/vendored-files.test.ts` pins every *Verbatim* file by hash, so the next such edit fails a
 test rather than going unnoticed — though a hash only proves *unchanged since*, not *matches
-upstream*. That diff was last run against `microsoft/vscode` `main` at `aa078fca7d0` (2026-11-05):
+upstream*. That diff was last run against `microsoft/vscode` `main` at `dd131e0a25e` (2026-12-24):
 every *Verbatim* file is byte-identical to it.
 
 ## Bundled dependencies
