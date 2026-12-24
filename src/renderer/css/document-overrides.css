@@ -238,6 +238,8 @@ table.frontmatter td > ul {
 }
 
 .mr-code-header {
+	position: sticky;
+	left: 0;
 	display: flex;
 	align-items: center;
 	gap: 10px;
@@ -285,8 +287,19 @@ table.frontmatter td > ul {
 }
 
 .mr-code-lines {
-	overflow-x: auto;
 	tab-size: 4;
+}
+
+/*
+ * Let the host's scroll area (`#viewer` on desktop, the window on Android) own horizontal
+ * scrolling when word wrap is off, so the horizontal scrollbar sits at the bottom of the
+ * viewport rather than at the last line of the file.
+ */
+body:not(.wordWrap) .mr-code-lines {
+	width: max-content;
+	min-width: 100%;
+	padding-right: 24px;
+	box-sizing: border-box;
 }
 
 .mr-code-line {
@@ -309,10 +322,6 @@ table.frontmatter td > ul {
 .mr-code-src {
 	white-space: pre;
 	min-width: 0;
-}
-
-body.wordWrap .mr-code-lines {
-	overflow-x: visible;
 }
 
 body.wordWrap .mr-code-src {

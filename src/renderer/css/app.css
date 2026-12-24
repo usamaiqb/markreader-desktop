@@ -462,6 +462,11 @@ body.full-width #content,
 	max-width: none;
 }
 
+/* Code and text files are left-aligned, so drop Markdown's 52px prose inset. */
+#viewer:has(#markdown-body[data-viewer="code"]) {
+	padding: 10px 16px 0 10px;
+}
+
 /* The jump-target flash moved to document-overrides.css — it styles elements the document
    module marks, so a document-only host needs it too. */
 
