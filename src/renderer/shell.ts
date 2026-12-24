@@ -21,6 +21,7 @@ import {
 	type ThemeMode,
 } from './config';
 import type { DocumentView, DocumentViewState, HeadingInfo } from './document';
+import { ancestorFolders, buildFileTree, flattenVisibleTree, type TreeNode } from './fileTree';
 import {
 	capabilitiesOf,
 	type MarkDocument,
@@ -66,10 +67,37 @@ export function startDesktopShell({ view, api }: ShellOptions): DesktopShell {
 
 	let rootPath: string | undefined;
 	let treeEntries: readonly TreeEntry[] = [];
+	let fileTree: readonly TreeNode[] = [];
+	const expandedFolders = new Set<string>();
 	let headings: readonly HeadingInfo[] = [];
 	let activeSlug: string | undefined;
 
 	// ---------------------------------------------------------------------- file list
+
+	function revealActiveInTree(): void {
+		const current = view.currentDocument;
+		if (!current || !treeEntries.length) {
+			return;
+		}
+		const match = treeEntries.find(e => samePath(e.path, current.path));
+		if (!match) {
+			return;
+		}
+		for (const folder of ancestorFolders(match.relativePath)) {
+			expandedFolders.add(folder);
+		}
+	}
+
+	function createChevronIcon(): SVGElement {
+		const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+		svg.setAttribute('class', 'folder-chevron');
+		svg.setAttribute('viewBox', '0 0 16 16');
+		svg.setAttribute('aria-hidden', 'true');
+		const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+		path.setAttribute('d', 'M6 4l4 4-4 4');
+		svg.appendChild(path);
+		return svg;
+	}
 
 	function renderFileList(): void {
 		if (!treeEntries.length) {
@@ -79,34 +107,89 @@ export function startDesktopShell({ view, api }: ShellOptions): DesktopShell {
 			return;
 		}
 
+		const current = view.currentDocument;
 		const filter = el.fileFilter.value.trim().toLowerCase();
-		const matches = filter
-			? treeEntries.filter(e => e.relativePath.toLowerCase().includes(filter))
-			: treeEntries;
 
-		if (!matches.length) {
-			el.fileList.innerHTML = '<div class="pane-empty">No files match the filter.</div>';
+		if (filter) {
+			const matches = treeEntries.filter(e => e.relativePath.toLowerCase().includes(filter));
+			if (!matches.length) {
+				el.fileList.innerHTML = '<div class="pane-empty">No files match the filter.</div>';
+				return;
+			}
+
+			const fragment = document.createDocumentFragment();
+			for (const entry of matches) {
+				const button = document.createElement('button');
+				button.type = 'button';
+				button.className = 'file-entry flat-entry';
+				button.title = entry.relativePath;
+				button.dataset.path = entry.path;
+				if (current && samePath(current.path, entry.path)) {
+					button.classList.add('active');
+				}
+
+				const dir = entry.relativePath.slice(0, entry.relativePath.length - entry.name.length);
+				button.innerHTML = `<span>${dir ? `<span class="file-dir">${escapeHtml(dir)}</span>` : ''}${escapeHtml(entry.name)}</span>`;
+				button.addEventListener('click', () => void openInTab(entry.path, { mode: 'preview' }));
+				button.addEventListener('dblclick', () => void openInTab(entry.path, { mode: 'pinned' }));
+				fragment.appendChild(button);
+			}
+			el.fileList.replaceChildren(fragment);
 			return;
 		}
 
-		const current = view.currentDocument;
-		el.fileList.innerHTML = '';
-		for (const entry of matches) {
-			const button = document.createElement('button');
-			button.className = 'file-entry';
-			button.title = entry.relativePath;
-			button.dataset.path = entry.path;
-			if (current && samePath(current.path, entry.path)) {
-				button.classList.add('active');
-			}
+		const rows = flattenVisibleTree(fileTree, expandedFolders);
+		const fragment = document.createDocumentFragment();
+		for (const row of rows) {
+			if (row.node.kind === 'folder') {
+				const folder = row.node;
+				const button = document.createElement('button');
+				button.type = 'button';
+				button.className = row.expanded ? 'folder-entry expanded' : 'folder-entry';
+				button.title = folder.path;
+				button.dataset.folder = folder.path;
+				button.setAttribute('aria-expanded', String(row.expanded));
+				button.style.setProperty('--depth', String(row.depth));
+				button.appendChild(createChevronIcon());
 
-			const dir = entry.relativePath.slice(0, entry.relativePath.length - entry.name.length);
-			button.innerHTML = `<span>${dir ? `<span class="file-dir">${escapeHtml(dir)}</span>` : ''}${escapeHtml(entry.name)}</span>`;
-			// Browsing the list previews; a double-click keeps the tab, as in VS Code's explorer.
-			button.addEventListener('click', () => void openInTab(entry.path, { mode: 'preview' }));
-			button.addEventListener('dblclick', () => void openInTab(entry.path, { mode: 'pinned' }));
-			el.fileList.appendChild(button);
+				const name = document.createElement('span');
+				name.className = 'folder-name';
+				name.textContent = folder.name;
+				button.appendChild(name);
+
+				button.addEventListener('click', () => {
+					if (expandedFolders.has(folder.path)) {
+						expandedFolders.delete(folder.path);
+					} else {
+						expandedFolders.add(folder.path);
+					}
+					renderFileList();
+				});
+				fragment.appendChild(button);
+			} else {
+				const entry = row.node.entry;
+				const button = document.createElement('button');
+				button.type = 'button';
+				button.className = 'file-entry tree-file';
+				button.title = entry.relativePath;
+				button.dataset.path = entry.path;
+				button.style.setProperty('--depth', String(row.depth));
+				if (current && samePath(current.path, entry.path)) {
+					button.classList.add('active');
+				}
+
+				const name = document.createElement('span');
+				name.className = 'file-name';
+				name.textContent = entry.name;
+				button.appendChild(name);
+
+				// Browsing the list previews; a double-click keeps the tab, as in VS Code's explorer.
+				button.addEventListener('click', () => void openInTab(entry.path, { mode: 'preview' }));
+				button.addEventListener('dblclick', () => void openInTab(entry.path, { mode: 'pinned' }));
+				fragment.appendChild(button);
+			}
 		}
+		el.fileList.replaceChildren(fragment);
 	}
 
 	// ------------------------------------------------------------------------ outline
@@ -458,7 +541,12 @@ export function startDesktopShell({ view, api }: ShellOptions): DesktopShell {
 	view.on('document', doc => {
 		el.body.classList.toggle('no-document', !doc);
 		updateTitle();
+		revealActiveInTree();
 		renderFileList();
+		const activeFile = el.fileList.querySelector<HTMLElement>('.file-entry.active');
+		if (activeFile && el.body.classList.contains('has-sidebar')) {
+			scrollIntoViewIfNeeded(activeFile, el.fileList);
+		}
 		if (doc) {
 			focusViewerIfUnclaimed();
 		}
@@ -539,6 +627,9 @@ export function startDesktopShell({ view, api }: ShellOptions): DesktopShell {
 	api.onFolderOpened(payload => {
 		rootPath = payload.root;
 		treeEntries = payload.entries;
+		fileTree = buildFileTree(treeEntries);
+		expandedFolders.clear();
+		revealActiveInTree();
 		view.setRootPath(payload.root);
 		el.fileFilter.value = '';
 		togglePane('sidebar', true);

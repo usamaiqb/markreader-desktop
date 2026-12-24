@@ -547,11 +547,14 @@
 			document.querySelectorAll('#file-list .file-entry').length > 0);
 
 		const entries = Array.from(document.querySelectorAll('#file-list .file-entry'));
+		const folders = Array.from(document.querySelectorAll('#file-list .folder-entry'));
 		const sidebar = {
 			count: entries.length,
+			folders: folders.length,
 			active: entries.filter(e => e.classList.contains('active')).length,
-			nodeModules: entries.filter(e => (e.title || '').includes('node_modules')).length,
+			nodeModules: [...entries, ...folders].filter(e => (e.title || '').includes('node_modules')).length,
 		};
+		check('tree scan renders collapsible folder rows', sidebar.folders >= 2, `${sidebar.folders} folders`);
 		check('tree scan finds sample + readme', sidebar.count >= 2, `${sidebar.count} files`);
 		check('tree scan skips node_modules', sidebar.nodeModules === 0, `${sidebar.nodeModules} entries`);
 		check('open document is marked active in sidebar', sidebar.active === 1, `${sidebar.active}`);
@@ -570,6 +573,20 @@
 
 		log('');
 		log('--- tabs from the sidebar ---');
+		/** Expands a chain of nested folder rows so files inside them become visible. */
+		async function expandFolders(paths) {
+			for (const folderPath of paths) {
+				const btn = Array.from(document.querySelectorAll('#file-list .folder-entry'))
+					.find(e => e.dataset.folder === folderPath);
+				if (btn && btn.getAttribute('aria-expanded') !== 'true') {
+					btn.click();
+					await sleep(50);
+				}
+			}
+		}
+
+		await expandFolders(['test', 'test/tmp', 'test/tmp/fixtures', 'test/tmp/fixtures/tabs']);
+
 		/** The sidebar entry for a fixture under test/tmp/fixtures/tabs, re-queried: the list is redrawn. */
 		const fileEntry = name => Array.from(document.querySelectorAll('#file-list .file-entry'))
 			.find(e => (e.title || '').replace(/\\/g, '/').endsWith('test/tmp/fixtures/tabs/' + name));
