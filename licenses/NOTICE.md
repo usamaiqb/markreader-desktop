@@ -22,7 +22,7 @@ Files derived from VS Code, and how much they changed:
 | `src/renderer/engine.ts` | `extensions/markdown-language-features/src/markdownEngine.ts` | Adapted — VS Code API calls replaced |
 | `src/renderer/frontMatter.ts` | `extensions/markdown-language-features/src/extensions/yamlPreamble/yamlPreamble.ts` | Adapted — config and localization replaced |
 | `src/renderer/plugins.ts` (math) | `extensions/markdown-math/src/extension.ts` | Adapted — settings replaced |
-| `src/renderer/document.ts` | `extensions/markdown-language-features/preview-src/index.ts` | Adapted — editor scroll sync dropped; link handling, image and diagram hydration and the outline kept. This was `renderer.ts` until the document/shell split |
+| `src/renderer/document.ts`, `src/renderer/viewers/markdown.ts` | `extensions/markdown-language-features/preview-src/index.ts` | Adapted — editor scroll sync dropped; link handling, image and diagram hydration and the outline kept. Split into the shared `DocumentView` container and the on-demand `MarkdownViewer` |
 | `src/renderer/mermaid/vsCodeTheme.ts` | `extensions/mermaid-markdown-features/preview-src/shared/vsCodeTheme.ts` | Verbatim |
 | `src/renderer/mermaid/subgraphTitles.ts` | `extensions/mermaid-markdown-features/preview-src/shared/subgraphTitles.ts` | Verbatim |
 | `src/renderer/mermaid/config.ts` | `extensions/mermaid-markdown-features/preview-src/shared/config.ts` | Verbatim |

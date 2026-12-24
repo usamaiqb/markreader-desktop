@@ -30,6 +30,8 @@ src/bridge/
 src/renderer/            browser only, no backend access
   host.ts                the host contract and the path contract
   document.ts            DocumentView: the shared document module
+  viewer.ts              pluggable DocumentViewer contract and FormatResolver
+  viewers/markdown.ts    Markdown viewer, loaded on demand
   shell.ts               the desktop shell: file list, outline, find bar, menus
   tabs/                  the tab model and tab strip (desktop only)
   renderer.ts            composition root: connects document.ts and shell.ts
