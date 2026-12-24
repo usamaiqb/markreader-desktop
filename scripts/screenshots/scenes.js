@@ -80,7 +80,17 @@
 		await invoke('open_folder', { root: smoke.root });
 		await waitFor('sidebar', () => document.querySelectorAll('#file-list .file-entry').length > 0);
 
-		// 1. The whole app: file sidebar, document, outline.
+		// Expand demo folders so the collapsible tree shows both Markdown and source files.
+		for (const folder of ['guides', 'src']) {
+			const btn = Array.from(document.querySelectorAll('#file-list .folder-entry'))
+				.find(e => e.dataset.folder === folder);
+			if (btn && btn.getAttribute('aria-expanded') !== 'true') {
+				btn.click();
+				await sleep(120);
+			}
+		}
+
+		// 1. The whole app: collapsible folder sidebar, document, outline.
 		setPane('has-sidebar', 'btn-toggle-sidebar', true);
 		setPane('has-outline', 'btn-toggle-outline', true);
 		document.getElementById('viewer').scrollTo(0, 0);
@@ -96,6 +106,22 @@
 			await setTheme(theme);
 			await scrollTo('frame-pipeline');
 			await shot(`02-rendering-${theme}`);
+		}
+
+		// 3. Code viewer: Rust source file highlighted with Shiki alongside the folder tree.
+		setPane('has-sidebar', 'btn-toggle-sidebar', true);
+		setPane('has-outline', 'btn-toggle-outline', false);
+		const codeFile = Array.from(document.querySelectorAll('#file-list .file-entry'))
+			.find(e => (e.title || '').replace(/\\/g, '/') === 'src/bvh.rs');
+		codeFile?.click();
+		await waitFor('code viewer rendered', () =>
+			document.getElementById('markdown-body')?.dataset.viewer === 'code'
+			&& document.querySelectorAll('#markdown-body .mr-code-tok').length > 20);
+		document.getElementById('viewer').scrollTo(0, 0);
+		for (const theme of ['light', 'dark']) {
+			await setTheme(theme);
+			document.getElementById('viewer').scrollTo(0, 0);
+			await shot(`03-code-${theme}`);
 		}
 	} catch (error) {
 		failures.push(String(error));

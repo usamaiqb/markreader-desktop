@@ -5,7 +5,7 @@
 <h1 align="center">MarkReader</h1>
 
 <p align="center">
-  A fast, standalone desktop Markdown reader that renders exactly like VS Code's preview, with no editor required.
+  A fast, standalone desktop viewer for Markdown, source code, and plain-text files that renders like VS Code, with no editor required.
 </p>
 
 <p align="center">
@@ -34,16 +34,17 @@ or see the [website](https://usamaiqb.github.io/markreader-desktop/).
 
 > **Windows note:** the installer is not yet code-signed, so SmartScreen may warn on first launch. Choose **More info → Run anyway**.
 
-Once installed, double-clicking any `.md` or `.markdown` file opens it in MarkReader.
+Once installed, MarkReader registers as a viewer for Markdown, plain-text, config, and source-code files.
 
 ## Why MarkReader?
 
-- **Faithful rendering:** CommonMark, GFM tables, syntax highlighting, KaTeX math and Mermaid diagrams, using the same stylesheets as VS Code's preview
-- **Open from anywhere:** file picker, drag-and-drop, terminal, or double-click
+- **Faithful Markdown rendering:** CommonMark, GFM tables, YAML front matter, syntax highlighting, KaTeX math, and Mermaid diagrams, using the same stylesheets as VS Code's preview
+- **Source code and plain text:** 59 languages highlighted with VS Code's Dark+ and Light+ TextMate themes via Shiki, with line numbers, word wrap, and instant theme switching
+- **Open from anywhere:** file picker, drag-and-drop, terminal, or OS file associations
 - **Tabs** for every open document, with VS Code-style preview tabs while you browse, reopened where you left them on the next launch
-- **Folder browsing** with a sidebar of your Markdown files
+- **Collapsible folder tree** with live filename filtering for browsing entire projects
 - **Live reload** that keeps your scroll position
-- **Outline, find and themes** that follow your OS
+- **Outline, find, and themes** that follow your OS
 - **Small and private:** a ~5MB executable, no telemetry, everything runs locally
 
 ## Screenshots
@@ -52,6 +53,13 @@ Once installed, double-clicking any `.md` or `.markdown` file opens it in MarkRe
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="metadata/screenshots/02-rendering-dark.png">
     <img src="metadata/screenshots/02-rendering-light.png" alt="A mermaid flowchart, KaTeX equations and syntax-highlighted Rust code rendered in MarkReader" width="800">
+  </picture>
+</p>
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="metadata/screenshots/03-code-dark.png">
+    <img src="metadata/screenshots/03-code-light.png" alt="A Rust source file highlighted with VS Code TextMate colors alongside the collapsible folder tree in MarkReader" width="800">
   </picture>
 </p>
 
@@ -90,23 +98,9 @@ A second launch doesn't start a second app — it hands its files to the running
 - [SECURITY.md](.github/SECURITY.md) — how to report a vulnerability
 - [CODE_OF_CONDUCT.md](.github/CODE_OF_CONDUCT.md) — the standards expected of everyone taking part
 
-## Code signing policy
+## Privacy
 
-Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by
-[SignPath Foundation](https://signpath.org).
-
-| Role | Members |
-| --- | --- |
-| Committers and reviewers | [usamaiqb](https://github.com/usamaiqb) |
-| Approvers | [usamaiqb](https://github.com/usamaiqb) |
-
-GitHub Actions builds every release from the source in this repository. A person approves each
-signing request.
-
-**Privacy:** This program will not transfer any information to other networked systems unless
-specifically requested by the user or the person installing or operating it. If a document you
-open references remote images or media, MarkReader loads them from those servers. A link in a
-document opens in your browser only when you click it.
+MarkReader runs locally with no telemetry. It only makes network requests when a document you open references remote images or media, or when you click an external link to open it in your browser.
 
 ## License
 

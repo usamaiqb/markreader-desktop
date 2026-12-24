@@ -9,7 +9,7 @@
   <launchable type="desktop-id">MarkReader.desktop</launchable>
 
   <name>MarkReader</name>
-  <summary>Read Markdown exactly as VS Code previews it</summary>
+  <summary>Read Markdown, source code and text files like VS Code</summary>
   <developer id="io.github.usamaiqb">
     <name>DigiGate</name>
   </developer>
@@ -19,31 +19,37 @@
 
   <description>
     <p>
-      MarkReader is a fast, standalone Markdown reader. It renders documents with the same
-      stylesheets as Visual Studio Code's Markdown preview, so they look just as they do there,
-      without an editor.
+      MarkReader is a fast, standalone desktop viewer for Markdown, source code, and plain-text
+      files. Markdown documents render with the same stylesheets as Visual Studio Code's preview,
+      and source files highlight across 59 languages with VS Code's TextMate themes, without
+      opening an editor.
     </p>
     <ul>
-      <li>CommonMark and GitHub tables, syntax highlighting, KaTeX math and mermaid diagrams</li>
-      <li>Open a folder and browse its Markdown files in a sidebar</li>
+      <li>CommonMark, GitHub tables, YAML front matter, KaTeX math and Mermaid diagrams</li>
+      <li>Source code and plain-text viewer with VS Code Dark+ and Light+ TextMate highlighting and line numbers</li>
+      <li>Open a folder and browse projects in a collapsible folder tree with live filtering</li>
       <li>Live reload that keeps your scroll position when the file changes</li>
-      <li>An outline pane, in-document search, and light and dark themes</li>
+      <li>Tabs, outline pane, in-document search, and light and dark themes</li>
       <li>Everything runs locally, with no telemetry</li>
     </ul>
   </description>
 
   <screenshots>
     <screenshot type="default">
-      <caption>A folder of notes with the file sidebar and document outline</caption>
-      <image type="source" width="2240" height="1400">https://raw.githubusercontent.com/usamaiqb/markreader-desktop/v0.1.0/metadata/screenshots/01-main-light.png</image>
+      <caption>A project folder with the collapsible file tree, rendered Markdown, and outline</caption>
+      <image type="source" width="2240" height="1400">https://raw.githubusercontent.com/usamaiqb/markreader-desktop/main/metadata/screenshots/01-main-light.png</image>
     </screenshot>
     <screenshot>
       <caption>Diagrams, math and highlighted code, rendered like VS Code's preview</caption>
-      <image type="source" width="2240" height="1400">https://raw.githubusercontent.com/usamaiqb/markreader-desktop/v0.1.0/metadata/screenshots/02-rendering-light.png</image>
+      <image type="source" width="2240" height="1400">https://raw.githubusercontent.com/usamaiqb/markreader-desktop/main/metadata/screenshots/02-rendering-light.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Source code highlighted with VS Code TextMate themes and line numbers</caption>
+      <image type="source" width="2240" height="1400">https://raw.githubusercontent.com/usamaiqb/markreader-desktop/main/metadata/screenshots/03-code-light.png</image>
     </screenshot>
     <screenshot>
       <caption>The dark theme</caption>
-      <image type="source" width="2240" height="1400">https://raw.githubusercontent.com/usamaiqb/markreader-desktop/v0.1.0/metadata/screenshots/01-main-dark.png</image>
+      <image type="source" width="2240" height="1400">https://raw.githubusercontent.com/usamaiqb/markreader-desktop/main/metadata/screenshots/01-main-dark.png</image>
     </screenshot>
   </screenshots>
 
@@ -53,6 +59,8 @@
 
   <provides>
     <mediatype>text/markdown</mediatype>
+    <mediatype>text/plain</mediatype>
+    <mediatype>application/json</mediatype>
   </provides>
 
   <content_rating type="oars-1.1"/>

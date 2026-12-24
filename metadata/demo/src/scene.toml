@@ -1,0 +1,13 @@
+[camera]
+resolution = [1280, 720]
+samples_per_pixel = 64
+max_bounces = 8
+fov_degrees = 40.0
+origin = [278.0, 278.0, -800.0]
+look_at = [278.0, 278.0, 0.0]
+
+[renderer]
+tile_size = 32
+threads = 8
+bvh_split = "sah"
+tone_map = "aces"
