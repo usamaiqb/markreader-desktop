@@ -15,6 +15,7 @@
 mod cli;
 mod commands;
 mod document;
+mod formats;
 mod menu;
 mod protocol;
 mod recent;

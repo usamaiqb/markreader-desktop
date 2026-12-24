@@ -638,6 +638,30 @@
 		check('closing the last extra tab leaves the sample showing', kitchenShowing() && tabEls().length === 1, tabState());
 
 		log('');
+		log('--- code & text viewer ---');
+		const codeEntry = Array.from(document.querySelectorAll('#file-list .file-entry'))
+			.find(e => (e.title || '').replace(/\\/g, '/') === 'package.json');
+		check('tree scan includes source and config files', !!codeEntry,
+			codeEntry ? codeEntry.title : 'package.json not found');
+		codeEntry?.click();
+		const codeShown = await waitFor('package.json rendered via CodeViewer', () =>
+			document.getElementById('markdown-body')?.dataset.viewer === 'code'
+			&& document.querySelectorAll('#markdown-body .mr-code-tok').length > 10, 15000)
+			.then(() => true, () => false);
+		check('clicking a code file opens it in CodeViewer with Shiki tokens', codeShown,
+			`viewer=${document.getElementById('markdown-body')?.dataset.viewer}, tokens=${document.querySelectorAll('#markdown-body .mr-code-tok').length}`);
+		check('code viewer shows language header and line numbers',
+			document.querySelector('#markdown-body .mr-code-lang')?.textContent === 'JSON'
+			&& document.querySelectorAll('#markdown-body .mr-code-ln[data-line]').length > 20);
+
+		tabFor('package.json')?.querySelector('.tab-close')?.click();
+		await waitFor('the sample to return after closing code tab', () => kitchenShowing() && tabEls().length === 1
+			&& document.querySelectorAll('.mermaid-block.rendered, .mermaid-block.failed').length >= 3, 45000)
+			.catch(() => null);
+		check('closing the code tab returns cleanly to MarkdownViewer',
+			kitchenShowing() && document.getElementById('markdown-body')?.dataset.viewer === 'markdown', tabState());
+
+		log('');
 		log('--- live reload ---');
 		// Appending to the open document has to come back as `document:changed` through the
 		// file watcher, with the scroll position held.

@@ -69,7 +69,7 @@ pub fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
 		.item(&theme)
 		.item(&item("cycle_theme", "Toggle Light/Dark", Some("CmdOrCtrl+K"))?)
 		.separator()
-		.item(&item("word_wrap", "Word Wrap in Code Blocks", None)?)
+		.item(&item("word_wrap", "Word Wrap", None)?)
 		.item(&item("math", "Math (KaTeX)", None)?)
 		.item(&item("mermaid", "Mermaid Diagrams", None)?)
 		.item(&front_matter)

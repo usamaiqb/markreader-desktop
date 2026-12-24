@@ -74,7 +74,7 @@ export function startDesktopShell({ view, api }: ShellOptions): DesktopShell {
 	function renderFileList(): void {
 		if (!treeEntries.length) {
 			el.fileList.innerHTML = rootPath
-				? '<div class="pane-empty">No Markdown files found in this folder.</div>'
+				? '<div class="pane-empty">No supported files found in this folder.</div>'
 				: '<div class="pane-empty">No folder open. Use <strong>Folder</strong> to pick one.</div>';
 			return;
 		}

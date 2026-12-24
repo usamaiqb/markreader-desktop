@@ -28,10 +28,35 @@ pub fn resolve(path: &Path) -> PathBuf {
 
 pub fn read(path: &Path) -> std::io::Result<MarkDocument> {
 	let bytes = std::fs::read(path)?;
+	if is_binary(&bytes) {
+		return Err(std::io::Error::new(
+			std::io::ErrorKind::InvalidData,
+			"This file appears to be binary and cannot be displayed as text.",
+		));
+	}
 	Ok(MarkDocument {
 		path: path.to_string_lossy().into_owned(),
 		text: decode(&bytes),
 	})
+}
+
+/// Rejects binary files (PNGs, executables, archives) opened via "All Files" or drag-and-drop
+/// instead of rendering garbled replacement characters. Checked after UTF-8/UTF-16 BOM and
+/// UTF-16 sniffing so valid UTF-16 documents — which legitimately contain NUL bytes — pass.
+pub fn is_binary(bytes: &[u8]) -> bool {
+	const SAMPLE: usize = 8192;
+
+	if bytes.is_empty()
+		|| bytes.starts_with(&BOM_UTF8)
+		|| bytes.starts_with(&BOM_UTF16_LE)
+		|| bytes.starts_with(&BOM_UTF16_BE)
+		|| sniff_utf16(bytes).is_some()
+	{
+		return false;
+	}
+
+	let sample = &bytes[..bytes.len().min(SAMPLE)];
+	sample.contains(&0)
 }
 
 const BOM_UTF8: [u8; 3] = [0xEF, 0xBB, 0xBF];
@@ -230,7 +255,7 @@ pub fn open_folder(app: &AppHandle, label: &str, root: &Path) {
 
 	with_window(app, label, |window| window.roots.set_folder(&root));
 
-	let entries = crate::tree::list_markdown_tree(&root);
+	let entries = crate::tree::list_supported_tree(&root);
 	let _ = app.emit_to(
 		label,
 		"folder:opened",
@@ -377,6 +402,18 @@ mod tests {
 		let mut bytes = utf16("ok", Utf16::Little, true);
 		bytes.push(b'!');
 		assert_eq!(decode(&bytes), "ok\u{FFFD}");
+	}
+
+	#[test]
+	fn binary_detection_flags_nul_bytes_but_allows_utf16_and_plain_text() {
+		assert!(!is_binary(b""));
+		assert!(!is_binary(b"fn main() {\n    println!(\"hi\");\n}\n"));
+		assert!(!is_binary(&utf16("# Title\n\nBody text.\n", Utf16::Little, true)));
+		assert!(!is_binary(&utf16("# Title\n\nBody text.\n", Utf16::Big, false)));
+		// PNG magic header + IHDR chunk with NUL bytes.
+		assert!(is_binary(&[0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0x0D]));
+		// ELF executable header.
+		assert!(is_binary(&[0x7F, b'E', b'L', b'F', 2, 1, 1, 0, 0, 0, 0, 0]));
 	}
 
 	#[test]
