@@ -21,16 +21,16 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { getConfig } from './config';
-import { MarkdownItEngine, type HeadingInfo } from './engine';
+import type { HeadingInfo } from './engine';
 import { capabilitiesOf, type DocumentHost, type MarkDocument } from './host';
-import { ensureMath, prepareForDocument } from './lazy';
-import type { MermaidExtensionConfig } from './mermaid/config';
-import { placeSubgraphTitlesIn, subgraphTitleMargin } from './mermaid/subgraphTitles';
-import { VsCodeMermaidThemeTracker, vsCodeMermaidTheme } from './mermaid/vsCodeTheme';
-import { isMarkdownPath, samePath } from './paths';
-import { getPlugins } from './plugins';
-import { setDocumentHtml } from './sanitizer';
+import { samePath } from './paths';
 import { scrollAreaOf, type ScrollArea } from './scroll';
+import {
+	createDefaultFormatResolver,
+	type DocumentViewer,
+	type FormatResolver,
+	type ViewerRegistration,
+} from './viewer';
 
 export type { HeadingInfo, MarkDocument };
 
@@ -67,7 +67,7 @@ export type DocumentViewListener<K extends keyof DocumentViewEventMap> =
 	(payload: DocumentViewEventMap[K]) => void;
 
 export interface DocumentViewOptions {
-	/** The element rendered markdown goes into — the one `markdown.css` styles. */
+	/** The element rendered document content goes into — the one `markdown.css` styles. */
 	readonly root: HTMLElement;
 	readonly host: DocumentHost;
 	/**
@@ -75,6 +75,8 @@ export interface DocumentViewOptions {
 	 * document's: the view scrolls it and listens to it, and touches nothing else about it.
 	 */
 	readonly scroller?: HTMLElement;
+	/** Format resolver mapping documents to viewers; defaults to the built-in registry. */
+	readonly formats?: FormatResolver;
 }
 
 /**
@@ -106,19 +108,11 @@ const REVEAL_OFFSET = 18;
 
 const NO_MATCHES: FindState = { query: '', index: -1, total: 0 };
 
-/**
- * VS Code's diagram theme for both light and dark, its default. `resolveMermaidTheme` reads
- * only these two fields; the rest of the type configures diagram controls this app lacks.
- */
-const MERMAID_THEME_CONFIG = {
-	darkModeTheme: vsCodeMermaidTheme,
-	lightModeTheme: vsCodeMermaidTheme,
-} as MermaidExtensionConfig;
-
 export class DocumentView {
 	private readonly root: HTMLElement;
 	private readonly host: DocumentHost;
 	private readonly scroll: ScrollArea;
+	private readonly formats: FormatResolver;
 
 	/**
 	 * The element carrying `vscode-dark` / `vscode-light` and `wordWrap`. This is the one
@@ -130,7 +124,8 @@ export class DocumentView {
 	 */
 	private readonly themeRoot: HTMLElement;
 
-	private engine = new MarkdownItEngine(getPlugins());
+	private readonly viewers = new Map<string, Promise<DocumentViewer>>();
+	private activeViewer: DocumentViewer | undefined;
 
 	private doc: MarkDocument | undefined;
 	private root_: string | undefined;
@@ -163,10 +158,6 @@ export class DocumentView {
 	private findQuery = '';
 	private findActive = false;
 
-	private mermaidPromise: Promise<MermaidApi> | undefined;
-	private mermaidRenderSeq = 0;
-	private readonly mermaidTheme = new VsCodeMermaidThemeTracker();
-
 	/** Guards the await in `setDocumentAsync` against a second document overtaking the first. */
 	private documentSeq = 0;
 
@@ -188,6 +179,7 @@ export class DocumentView {
 		this.root = options.root;
 		this.host = options.host;
 		this.scroll = scrollAreaOf(options.scroller);
+		this.formats = options.formats ?? createDefaultFormatResolver();
 		this.themeRoot = options.root.ownerDocument.body;
 
 		this.root.addEventListener('click', event => this.onLinkClick(event));
@@ -265,22 +257,24 @@ export class DocumentView {
 	}
 
 	/**
-	 * The document's modules are loaded before it is painted, so it appears once and complete
-	 * rather than reflowing as KaTeX or highlight.js arrive. See `lazy.ts`.
+	 * The viewer and whatever modules the document needs are loaded before it is painted, so it
+	 * appears once and complete rather than reflowing as libraries arrive.
 	 *
 	 * `setDocument` is kept synchronous for callers, which only ever fire and forget. The
 	 * sequence guard is what makes that safe: two documents opened in quick succession would
-	 * otherwise race through the await below and paint in whichever order their modules
+	 * otherwise race through the awaits below and paint in whichever order their modules
 	 * happened to resolve.
 	 */
 	private async setDocumentAsync(doc: MarkDocument, options: SetDocumentOptions): Promise<void> {
 		const seq = ++this.documentSeq;
-		const prepared = await prepareForDocument(doc.text);
+		const registration = this.formats.resolve(doc);
+		const viewer = registration ? await this.loadViewer(registration) : undefined;
 		if (seq !== this.documentSeq) {
 			return;
 		}
-		if (prepared.pluginsChanged) {
-			this.engine = new MarkdownItEngine(getPlugins());
+		await viewer?.prepare?.(doc);
+		if (seq !== this.documentSeq) {
+			return;
 		}
 
 		const previousScroll = this.readingPosition();
@@ -290,6 +284,10 @@ export class DocumentView {
 			this.scrollMemory.set(this.doc.path, previousScroll);
 		}
 
+		if (this.activeViewer && this.activeViewer !== viewer) {
+			this.activeViewer.dispose?.(this.root);
+		}
+		this.activeViewer = viewer;
 		this.doc = doc;
 		this.emit('document', doc);
 		this.render();
@@ -315,6 +313,18 @@ export class DocumentView {
 		this.scrollNextFrame(top);
 	}
 
+	private loadViewer(registration: ViewerRegistration): Promise<DocumentViewer> {
+		let pending = this.viewers.get(registration.id);
+		if (!pending) {
+			pending = registration.load().catch(error => {
+				this.viewers.delete(registration.id);
+				throw error;
+			});
+			this.viewers.set(registration.id, pending);
+		}
+		return pending;
+	}
+
 	/**
 	 * Show nothing — the host closed the last document it had. Anything still loading for a
 	 * previous `setDocument` is abandoned rather than painted afterwards.
@@ -324,6 +334,8 @@ export class DocumentView {
 		if (this.doc) {
 			this.scrollMemory.set(this.doc.path, this.readingPosition());
 		}
+		this.activeViewer?.dispose?.(this.root);
+		this.activeViewer = undefined;
 		this.pendingScroll = undefined;
 		this.doc = undefined;
 		this.pendingFragment = undefined;
@@ -367,40 +379,38 @@ export class DocumentView {
 	}
 
 	/**
-	 * Rebuild the engine after a setting that changes the plugin set or parser options.
-	 *
-	 * Turning math on by hand has to load KaTeX whether or not the open document looked like
-	 * it needed it — the setting is not about this document.
+	 * Rebuild the active viewer after a setting that changes its parser or plugin set.
 	 */
 	rebuildEngine(): void {
 		void (async () => {
-			if (getConfig().math) {
-				await ensureMath();
+			const viewer = this.activeViewer;
+			if (!viewer) {
+				return;
 			}
-			this.engine = new MarkdownItEngine(getPlugins());
-			this.render();
+			await viewer.onConfigChanged?.();
+			if (this.activeViewer === viewer) {
+				this.render();
+			}
 		})();
 	}
 
 	// ---------------------------------------------------------------------- rendering
 
 	render(): void {
-		if (!this.doc) {
+		if (!this.doc || !this.activeViewer) {
 			this.root.innerHTML = '';
+			delete this.root.dataset.viewer;
 			this.setHeadings([]);
 			return;
 		}
 
-		const output = this.engine.render(this.doc.text, {
-			documentPath: this.doc.path,
+		this.root.dataset.viewer = this.activeViewer.id;
+		const output = this.activeViewer.render({
+			root: this.root,
+			document: this.doc,
 			rootPath: this.root_,
 		});
 
-		setDocumentHtml(this.root, output.html, output.resolveResource);
-
-		this.addCodeBlockCopyButtons();
-		this.wrapWideTables();
-		void this.renderMermaidBlocks();
 		this.setHeadings(output.headings);
 		this.refreshFind();
 	}
@@ -409,153 +419,6 @@ export class DocumentView {
 		this.headings = headings;
 		this.emit('headings', headings);
 		this.updateActiveHeading();
-	}
-
-	/**
-	 * Ported in spirit from preview-src/index.ts, which added the same affordance for
-	 * copying fenced code. The button markup relies on `.code-block-copy-button` from
-	 * the copied markdown.css.
-	 */
-	/**
-	 * Upstream's `addCodeBlockCopyButtons`, scoped to the root. `pre > code` also leaves out the
-	 * mermaid fallback, which is a bare `<pre>`.
-	 */
-	private addCodeBlockCopyButtons(): void {
-		for (const code of this.root.querySelectorAll('pre > code')) {
-			const pre = code.parentElement!;
-
-			// Inject copy button if not already present
-			if (!pre.querySelector('.code-block-copy-button')) {
-				const button = document.createElement('button');
-				button.className = 'code-block-copy-button';
-				button.setAttribute('aria-label', 'Copy code block');
-				button.appendChild(createCopyIcon());
-				button.addEventListener('click', async (e) => {
-					e.preventDefault();
-					e.stopPropagation();
-					const text = code.textContent ?? '';
-					try {
-						await navigator.clipboard.writeText(text);
-						button.replaceChildren(createCheckIcon());
-						button.classList.add('copied');
-						setTimeout(() => {
-							button.replaceChildren(createCopyIcon());
-							button.classList.remove('copied');
-						}, 2000);
-					} catch {
-						const selection = window.getSelection();
-						if (selection) {
-							selection.removeAllRanges();
-							const range = document.createRange();
-							range.selectNodeContents(code);
-							selection.addRange(range);
-							document.execCommand('copy');
-							selection.removeAllRanges();
-						}
-					}
-				});
-				pre.appendChild(button);
-			}
-		}
-	}
-
-	/** Wrap tables so an over-wide table scrolls itself instead of the page. */
-	private wrapWideTables(): void {
-		for (const table of this.root.querySelectorAll('table')) {
-			if (table.parentElement?.classList.contains('table-wrapper') || table.classList.contains('frontmatter')) {
-				continue;
-			}
-			const wrapper = document.createElement('div');
-			wrapper.className = 'table-wrapper';
-			table.parentNode?.insertBefore(wrapper, table);
-			wrapper.appendChild(table);
-		}
-	}
-
-	// ------------------------------------------------------------------------ mermaid
-
-	/** Mermaid is ~2.5MB, so it's only pulled in once a document actually contains a diagram. */
-	private async loadMermaid(): Promise<MermaidApi> {
-		this.mermaidPromise ??= import('mermaid').then(mod => mod.default as unknown as MermaidApi);
-		return this.mermaidPromise;
-	}
-
-	private async renderMermaidBlocks(): Promise<void> {
-		const blocks = Array.from(this.root.querySelectorAll<HTMLElement>('.mermaid-block'));
-		if (!blocks.length || !getConfig().mermaid) {
-			return;
-		}
-
-		let mermaid: MermaidApi;
-		try {
-			mermaid = await this.loadMermaid();
-		} catch (e) {
-			console.error('Failed to load mermaid', e);
-			return;
-		}
-
-		// As upstream's preview does: re-resolve the colors before every render, since this
-		// runs again on each theme switch.
-		this.mermaidTheme.refresh();
-		mermaid.initialize({
-			startOnLoad: false,
-			// Upstream's `buildMermaidConfig`: room above subgraph nodes for the title band that
-			// `placeSubgraphTitlesIn` below moves titles within, and keep labels in theme colors
-			// under Windows high-contrast forced colors.
-			flowchart: { subGraphTitleMargin: { ...subgraphTitleMargin } },
-			themeCSS: '* { forced-color-adjust: none; }',
-			...this.mermaidTheme.resolveMermaidTheme(MERMAID_THEME_CONFIG),
-			securityLevel: 'strict',
-			// Without this, a diagram that fails to parse leaves mermaid's "Syntax error in text"
-			// graphic behind in a `div#d<id>` on the body: it throws before removing its own
-			// scratch element. Suppressed, it removes it and just throws, and the catch below
-			// shows the source and the reason instead.
-			suppressErrorRendering: true,
-		});
-
-		// Guards against a second render (theme switch, live reload) interleaving with this one.
-		const seq = ++this.mermaidRenderSeq;
-
-		for (const [index, block] of blocks.entries()) {
-			// The fallback `<pre>` is the diagram's source of truth; see `#addMermaidRenderer`.
-			// It survives hydration below, so a re-render (theme switch) still finds it.
-			const source = block.querySelector('.mermaid-fallback')?.textContent;
-			if (!source) {
-				continue;
-			}
-			try {
-				const { svg } = await mermaid.render(`mr-mermaid-${seq}-${index}`, source);
-				if (seq !== this.mermaidRenderSeq || !block.isConnected) {
-					return;
-				}
-				const fallback = block.querySelector('.mermaid-fallback');
-				// Not routed through `setDocumentHtml`: mermaid's `securityLevel: 'strict'`
-				// above already runs its own DOMPurify pass over this SVG, and our document
-				// profile drops `foreignObject` — which is how mermaid draws HTML labels.
-				block.innerHTML = svg;
-				// As upstream's preview does, on the diagram just written: moves subgraph titles
-				// clear of the edges that enter them.
-				placeSubgraphTitlesIn(block);
-				if (fallback) {
-					block.appendChild(fallback);
-				}
-				block.classList.add('rendered');
-				block.classList.remove('failed');
-			} catch (e) {
-				if (seq !== this.mermaidRenderSeq) {
-					return;
-				}
-				// Leave the source visible and say why it didn't draw.
-				block.classList.add('failed');
-				block.classList.remove('rendered');
-				if (!block.querySelector('.mermaid-error')) {
-					const message = document.createElement('div');
-					message.className = 'mermaid-error';
-					message.textContent = `Mermaid diagram failed to render: ${(e as Error).message ?? e}`;
-					block.insertBefore(message, block.firstChild);
-				}
-			}
-		}
 	}
 
 	// ------------------------------------------------------------------------ outline
@@ -632,11 +495,7 @@ export class DocumentView {
 
 		const background = rgbToHex(getComputedStyle(this.themeRoot).backgroundColor);
 		this.emit('theme', { dark, background });
-
-		// Mermaid bakes theme colors into the SVG, so diagrams must be redrawn.
-		if (this.root.querySelector('.mermaid-block')) {
-			void this.renderMermaidBlocks();
-		}
+		this.activeViewer?.onThemeChanged?.(this.root, dark);
 	}
 
 	setWordWrap(wrap: boolean): void {
@@ -857,7 +716,7 @@ export class DocumentView {
 		if (!resolved) {
 			return;
 		}
-		if (isMarkdownPath(resolved)) {
+		if (this.formats.canOpen(resolved)) {
 			// Ctrl/Cmd or the middle button asks for it behind the current document, as a browser
 			// opens a background tab. The fragment is for when the document shows, so a
 			// background open leaves any pending one alone rather than setting its own.
@@ -869,52 +728,11 @@ export class DocumentView {
 			}
 			void this.host.openPath(resolved, { background });
 		} else if (capabilitiesOf(this.host).revealInFolder) {
-			// A link to a non-markdown file goes to the file manager, where there is one.
+			// A link to an unsupported file goes to the file manager, where there is one.
 			// Android has none, and the click is simply inert there.
 			void this.host.showInFolder?.(resolved);
 		}
 	}
-}
-
-type MermaidApi = {
-	initialize(config: Record<string, unknown>): void;
-	render(id: string, text: string): Promise<{ svg: string }>;
-};
-
-function createCopyIcon(): SVGElement {
-	const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-	svg.setAttribute('aria-hidden', 'true');
-	svg.setAttribute('focusable', 'false');
-	svg.setAttribute('width', '16');
-	svg.setAttribute('height', '16');
-	svg.setAttribute('viewBox', '0 0 16 16');
-	svg.setAttribute('fill', 'none');
-	const path1 = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-	path1.setAttribute('d', 'M4 4H2V14H11V12H4V4Z');
-	path1.setAttribute('fill', 'currentColor');
-	const path2 = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-	path2.setAttribute('fill-rule', 'evenodd');
-	path2.setAttribute('clip-rule', 'evenodd');
-	path2.setAttribute('d', 'M5 2H14V11H5V2ZM6 3H13V10H6V3Z');
-	path2.setAttribute('fill', 'currentColor');
-	svg.appendChild(path1);
-	svg.appendChild(path2);
-	return svg;
-}
-
-function createCheckIcon(): SVGElement {
-	const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-	svg.setAttribute('aria-hidden', 'true');
-	svg.setAttribute('focusable', 'false');
-	svg.setAttribute('width', '16');
-	svg.setAttribute('height', '16');
-	svg.setAttribute('viewBox', '0 0 16 16');
-	svg.setAttribute('fill', 'none');
-	const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-	path.setAttribute('d', 'M6.27 10.87L3.63 8.23L2.56 9.3L6.27 13.01L14.07 5.21L13 4.14L6.27 10.87Z');
-	path.setAttribute('fill', 'currentColor');
-	svg.appendChild(path);
-	return svg;
 }
 
 function rgbToHex(color: string): string | undefined {

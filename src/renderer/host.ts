@@ -44,6 +44,8 @@
 export interface MarkDocument {
 	readonly path: string;
 	readonly text: string;
+	/** Explicit viewer ID override, used by virtual documents and "view as" toggles. */
+	readonly format?: string;
 }
 
 export interface TreeEntry {

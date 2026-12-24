@@ -779,4 +779,4 @@ Those files are MIT licensed, © Microsoft Corporation.
 `;
 
 /** The About tab's document. Not a file: the host is never asked to read it. */
-const ABOUT: MarkDocument = { path: ABOUT_PATH, text: ABOUT_DOCUMENT };
+const ABOUT: MarkDocument = { path: ABOUT_PATH, text: ABOUT_DOCUMENT, format: 'markdown' };
