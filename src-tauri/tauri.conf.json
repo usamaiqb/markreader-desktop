@@ -33,10 +33,37 @@
 		],
 		"fileAssociations": [
 			{
-				"ext": ["md", "markdown"],
+				"ext": ["md", "markdown", "mdown", "mkdn", "mkd", "mdwn", "mdtxt", "mdtext"],
 				"name": "Markdown Document",
 				"description": "Markdown Document",
 				"mimeType": "text/markdown",
+				"role": "Viewer"
+			},
+			{
+				"ext": ["txt", "text", "log", "csv", "tsv", "ini", "cfg", "conf", "properties", "env", "diff", "patch"],
+				"name": "Text Document",
+				"description": "Text Document",
+				"mimeType": "text/plain",
+				"role": "Viewer"
+			},
+			{
+				"ext": ["json", "jsonc", "yaml", "yml", "toml", "xml"],
+				"name": "Structured Data Document",
+				"description": "Structured Data Document",
+				"mimeType": "application/json",
+				"role": "Viewer"
+			},
+			{
+				"ext": [
+					"rs", "ts", "tsx", "mts", "cts", "jsx", "py", "go", "c", "h", "cpp", "cc", "cxx", "hpp",
+					"cs", "java", "kt", "scala", "swift", "dart", "rb", "php", "lua", "r", "jl", "ex", "exs",
+					"hs", "clj", "fs", "zig", "sql", "graphql", "gql", "prisma", "proto", "css", "scss",
+					"less", "html", "htm", "vue", "svelte", "astro", "cmake", "nix", "tf", "hcl", "tex",
+					"wat", "sh", "bash", "zsh"
+				],
+				"name": "Source Code File",
+				"description": "Source Code File",
+				"mimeType": "text/plain",
 				"role": "Viewer"
 			}
 		],

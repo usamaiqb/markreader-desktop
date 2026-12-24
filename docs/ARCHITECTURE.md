@@ -13,9 +13,10 @@ src-tauri/src/           the backend (Rust)
   main.rs                window, app wiring, single instance, external links
   commands.rs            the commands the frontend calls
   document.rs            reads documents, tracks a window's open set, scans folders
+  formats.rs             supported extensions and filenames for desktop shell and dialog
   protocol.rs            the mdr:// scheme and its resource roots
   watcher.rs             watches open documents for saves
-  tree.rs                collects Markdown files for the sidebar
+  tree.rs                collects supported files for the sidebar
   menu.rs                application menu
   settings.rs            settings.json
   session.rs             session.json: the open tabs

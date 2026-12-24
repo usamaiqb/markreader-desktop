@@ -19,10 +19,6 @@ pub struct TreeEntry {
 	pub name: String,
 }
 
-const MARKDOWN_EXT: &[&str] = &[
-	"md", "markdown", "mdown", "mkdn", "mkd", "mdwn", "mdtxt", "mdtext", "workbook",
-];
-
 const SKIP_DIRS: &[&str] = &[
 	"node_modules", ".git", ".hg", ".svn", "out", "dist", "build", ".next", ".cache",
 	"coverage", ".venv", "venv", "__pycache__", "target", "vendor",
@@ -31,16 +27,9 @@ const SKIP_DIRS: &[&str] = &[
 const MAX_ENTRIES: usize = 5000;
 const MAX_DEPTH: usize = 12;
 
-pub fn is_markdown(path: &Path) -> bool {
-	path.extension()
-		.and_then(|e| e.to_str())
-		.map(|e| MARKDOWN_EXT.contains(&e.to_lowercase().as_str()))
-		.unwrap_or(false)
-}
-
-/// Recursively collects markdown files under `root`, sorted so shallower paths come first and
+/// Recursively collects supported files under `root`, sorted so shallower paths come first and
 /// siblings are alphabetical. Common dependency and build folders are skipped.
-pub fn list_markdown_tree(root: &Path) -> Vec<TreeEntry> {
+pub fn list_supported_tree(root: &Path) -> Vec<TreeEntry> {
 	let mut results = Vec::new();
 	walk(root, root, 0, &mut results);
 
@@ -85,7 +74,7 @@ fn walk(root: &Path, dir: &Path, depth: usize, results: &mut Vec<TreeEntry>) {
 			if !name.starts_with('.') && !SKIP_DIRS.contains(&lower.as_str()) {
 				subdirs.push(full);
 			}
-		} else if file_type.is_file() && is_markdown(&full) {
+		} else if file_type.is_file() && crate::formats::is_supported_file(&full) {
 			results.push(TreeEntry {
 				path: full.to_string_lossy().into_owned(),
 				relative_path: relative_to(root, &full),
@@ -135,7 +124,7 @@ mod tests {
 		}
 
 		fn paths(&self) -> Vec<String> {
-			list_markdown_tree(&self.0)
+			list_supported_tree(&self.0)
 				.into_iter()
 				.map(|e| e.relative_path)
 				.collect()
@@ -149,28 +138,20 @@ mod tests {
 	}
 
 	#[test]
-	fn is_markdown_accepts_known_extensions_case_insensitively() {
-		for ext in ["md", "markdown", "mdown", "mkdn", "mkd", "mdwn", "mdtxt", "mdtext", "workbook"] {
-			assert!(is_markdown(Path::new(&format!("a.{ext}"))), "{ext}");
-			assert!(is_markdown(Path::new(&format!("a.{}", ext.to_uppercase()))), "{ext} uppercase");
-		}
-	}
-
-	#[test]
-	fn is_markdown_rejects_other_extensions() {
-		for name in ["a.txt", "a.md5", "a", "a.markdown.bak", "README"] {
-			assert!(!is_markdown(Path::new(name)), "{name}");
-		}
-	}
-
-	#[test]
-	fn lists_markdown_files_sorted_shallow_first() {
+	fn lists_supported_files_sorted_shallow_first_and_skips_binaries() {
 		let root = TempRoot::new("sort");
 		root.write("b.md");
 		root.write("nested/c.markdown");
 		root.write("a.MD");
 		root.write("notes/readme.txt");
-		assert_eq!(root.paths(), ["a.MD", "b.md", "nested/c.markdown"]);
+		root.write("src/main.rs");
+		root.write("Makefile");
+		root.write("assets/logo.png");
+		root.write("archive.zip");
+		assert_eq!(
+			root.paths(),
+			["a.MD", "b.md", "Makefile", "nested/c.markdown", "notes/readme.txt", "src/main.rs"]
+		);
 	}
 
 	#[test]
@@ -187,7 +168,7 @@ mod tests {
 	fn relative_paths_use_forward_slashes() {
 		let root = TempRoot::new("slashes");
 		root.write("deep/nested/file.md");
-		let entries = list_markdown_tree(&root.0);
+		let entries = list_supported_tree(&root.0);
 		assert!(!entries[0].relative_path.contains('\\'));
 		assert_eq!(entries[0].relative_path, "deep/nested/file.md");
 		assert!(Path::new(&entries[0].path).is_absolute());

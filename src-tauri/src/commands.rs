@@ -15,12 +15,8 @@ use tauri_plugin_dialog::DialogExt;
 use tauri_plugin_opener::OpenerExt;
 
 use crate::document::{self, MarkDocument};
+use crate::formats;
 use crate::{AppState, WINDOW_LABEL};
-
-/// The extensions the open dialog offers.
-const MARKDOWN_EXTENSIONS: &[&str] = &[
-	"md", "markdown", "mdown", "mkdn", "mkd", "mdwn", "mdtxt", "mdtext", "workbook",
-];
 
 /// Page-originated commands answer the window that called them, so the label is taken from
 /// the caller rather than assumed — the same code then serves a second window unchanged.
@@ -38,12 +34,15 @@ pub fn open_folder_dialog(app: AppHandle, window: WebviewWindow) {
 pub fn pick_file(app: &AppHandle, label: &str) {
 	let handle = app.clone();
 	let label = label.to_owned();
+	let all_supported = formats::all_supported_extensions();
 	// Callback form, not `blocking_pick_file`: a modal that blocks the main thread would
 	// deadlock the event loop this command is dispatched from.
 	app.dialog()
 		.file()
-		.set_title("Open Markdown files")
-		.add_filter("Markdown", MARKDOWN_EXTENSIONS)
+		.set_title("Open files")
+		.add_filter("Supported Files", &all_supported)
+		.add_filter("Markdown", formats::MARKDOWN_EXTENSIONS)
+		.add_filter("Code & Text", formats::CODE_AND_TEXT_EXTENSIONS)
 		.add_filter("All Files", &["*"])
 		.pick_files(move |selection| {
 			let paths: Vec<_> = selection
