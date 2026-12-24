@@ -12,6 +12,7 @@
 
 import type { HeadingInfo } from './engine';
 import type { MarkDocument } from './host';
+import { isCodeOrTextPath } from './languages';
 import { isMarkdownPath } from './paths';
 
 export interface ViewerRenderContext {
@@ -131,6 +132,15 @@ export function createDefaultFormatResolver(): FormatResolver {
 			return new MarkdownViewer();
 		},
 	});
-	resolver.setFallback('markdown');
+	resolver.register({
+		id: 'code',
+		priority: 50,
+		matches: isCodeOrTextPath,
+		async load() {
+			const { CodeViewer } = await import('./viewers/code');
+			return new CodeViewer();
+		},
+	});
+	resolver.setFallback('code');
 	return resolver;
 }

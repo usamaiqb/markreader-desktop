@@ -17,5 +17,5 @@
 		"removeComments": false
 	},
 	"include": ["src/renderer/**/*.ts"],
-	"exclude": ["src/renderer/highlight.ts"]
+	"exclude": ["src/renderer/highlight.ts", "src/renderer/shiki-runtime.ts"]
 }

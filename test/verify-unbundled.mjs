@@ -110,11 +110,13 @@ async function main() {
 		throwing.length === 0, throwing.join(', '));
 
 	for (const name of ['markdown-it.js', 'markdown-it-katex.js', 'yaml.js', 'purify.js',
-		'mermaid.js', 'highlight.js']) {
+		'mermaid.js', 'highlight.js', 'shiki.js']) {
 		const file = path.join(out, 'vendor', name);
 		const size = await fs.stat(file).then(s => s.size, () => 0);
 		check(`vendor/${name} built`, size > 1024, `${size} bytes`);
 	}
+	const shikiLangs = await jsFilesUnder(path.join(out, 'vendor', 'shiki-langs')).catch(() => []);
+	check(`vendor/shiki-langs built (${shikiLangs.length} grammars)`, shikiLangs.length >= 50);
 
 	console.log('');
 	console.log('--- the stub host ---');
@@ -243,6 +245,26 @@ async function checkItRenders() {
 	check('the document module added its own affordances',
 		counts.copyButtons >= 3 && counts.mermaid === 3, JSON.stringify(counts));
 	check('no script survived the sanitizer', !body.innerHTML.includes('<script'));
+
+	// Also exercise CodeViewer + Shiki through the unbundled graph.
+	const codeRendered = new Promise(resolve => {
+		const timer = setTimeout(() => resolve(false), 15000);
+		view.on('document', doc => {
+			if (doc?.path === '/samples/main.rs') {
+				clearTimeout(timer);
+				resolve(true);
+			}
+		});
+	});
+	view.setDocument(
+		{ path: '/samples/main.rs', text: 'fn main() {\n    println!("hello");\n}\n' },
+		{ preserveScroll: false },
+	);
+	check('a source-code document renders through the built modules', await codeRendered);
+	check('Shiki tokenized the code document',
+		body.dataset.viewer === 'code'
+		&& body.querySelectorAll('.mr-code-tok').length >= 4
+		&& body.querySelectorAll('.mr-code-line').length === 3);
 }
 
 main().catch(error => {

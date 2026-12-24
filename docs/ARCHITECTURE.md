@@ -32,6 +32,9 @@ src/renderer/            browser only, no backend access
   document.ts            DocumentView: the shared document module
   viewer.ts              pluggable DocumentViewer contract and FormatResolver
   viewers/markdown.ts    Markdown viewer, loaded on demand
+  viewers/code.ts        source-code and plain-text viewer, loaded on demand
+  languages.ts           filename, extension and shebang language detection
+  shiki.ts, shiki-runtime.ts  on-demand Shiki TextMate highlighter (pure JS engine)
   shell.ts               the desktop shell: file list, outline, find bar, menus
   tabs/                  the tab model and tab strip (desktop only)
   renderer.ts            composition root: connects document.ts and shell.ts

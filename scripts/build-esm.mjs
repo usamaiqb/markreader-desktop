@@ -63,12 +63,13 @@ const VENDOR = [
 	{ file: 'purify.js', specifier: 'dompurify' },
 	{ file: 'mermaid.js', specifier: 'mermaid' },
 	{ file: 'highlight.js', path: path.join(root, 'src/renderer/highlight.ts') },
+	{ file: 'shiki.js', path: path.join(root, 'src/renderer/shiki-runtime.ts') },
 ];
 
 /**
  * Bare specifier -> vendored file, as a path from the output root. Anything imported by our
  * code and not named here fails the build, rather than shipping an import the browser cannot
- * resolve.
+ * resolve. `@shikijs/langs/*` entries are added dynamically from `src/renderer/shiki.ts`.
  */
 const SPECIFIERS = new Map([
 	['markdown-it', 'vendor/markdown-it.js'],
@@ -79,11 +80,12 @@ const SPECIFIERS = new Map([
 ]);
 
 /**
- * The one module of ours that is also vendored, keyed by the module a relative specifier
- * resolves to rather than by how it is spelled: `./highlight` names it only from the root.
+ * Our own aggregation modules that are vendored instead of emitted by `tsc`, keyed by the
+ * module a relative specifier resolves to rather than by how it is spelled.
  */
 const VENDORED_MODULES = new Map([
 	['highlight', 'vendor/highlight.js'],
+	['shiki-runtime', 'vendor/shiki.js'],
 ]);
 
 /** Matches the specifier of a static import/export, a side-effect `import 'x'`, or a dynamic `import()`. */
@@ -92,12 +94,17 @@ const SPECIFIER_PATTERN = /(\bfrom\s*|\bimport\s*\(\s*|\bimport\s+)(['"])([^'"]+
 /**
  * Emitted by `tsc` but replaced by a vendored build, so the emitted copy is dead code.
  *
- * `tsconfig.esm.json` excludes `highlight.ts`, which only keeps it out of the *root* file
- * list — `lazy.ts` imports it, so tsc compiles and emits it anyway, complete with 56 bare
- * imports of highlight.js internals that no browser can resolve. Deleting it here is what
- * makes the rewrite pass's unresolved-specifier check meaningful rather than noisy.
+ * `tsconfig.esm.json` excludes `highlight.ts` and `shiki-runtime.ts`, which only keeps them
+ * out of the *root* file list — callers import them, so tsc compiles and emits them anyway
+ * with bare imports no browser can resolve. Deleting them here keeps the rewrite pass clean.
  */
-const VENDORED_INSTEAD = ['highlight.js'];
+const VENDORED_INSTEAD = ['highlight.js', 'shiki-runtime.js'];
+
+/** Reads every `@shikijs/langs/<id>` dynamic import declared in `src/renderer/shiki.ts`. */
+async function shikiLanguages() {
+	const source = await fs.readFile(path.join(root, 'src/renderer/shiki.ts'), 'utf8');
+	return [...new Set([...source.matchAll(/'@shikijs\/langs\/([a-z0-9-]+)'/g)].map(m => m[1]))];
+}
 
 async function emitOurCode() {
 	// Reached by path, not `require.resolve`: TypeScript 7 does not export `./bin/tsc`.
@@ -146,6 +153,29 @@ async function buildVendor() {
 			// of about 4.5MB for everything.
 			minify: true,
 		});
+	}
+
+	// Build each Shiki grammar as its own lazy file so opening one language never fetches others.
+	const langs = await shikiLanguages();
+	const langDir = path.join(out, 'vendor', 'shiki-langs');
+	await fs.mkdir(langDir, { recursive: true });
+	const entryPoints = Object.fromEntries(
+		langs.map(id => [id, require.resolve(`@shikijs/langs/${id}`)]),
+	);
+	await esbuild.build({
+		entryPoints,
+		outdir: langDir,
+		bundle: true,
+		// Grammars share embedded languages (js, css, html, c, cpp); splitting deduplicates them.
+		splitting: true,
+		format: 'esm',
+		platform: 'browser',
+		target: 'chrome105',
+		logLevel: 'error',
+		minify: true,
+	});
+	for (const id of langs) {
+		SPECIFIERS.set(`@shikijs/langs/${id}`, `vendor/shiki-langs/${id}.js`);
 	}
 }
 
@@ -261,6 +291,14 @@ async function report() {
 		const { size } = await fs.stat(path.join(out, 'vendor', file));
 		console.log(`  vendor/${file.padEnd(22)} ${(size / 1024).toFixed(0)}kb`);
 	}
+	const langDir = path.join(out, 'vendor', 'shiki-langs');
+	const langFiles = await fs.readdir(langDir);
+	let langBytes = 0;
+	for (const file of langFiles) {
+		langBytes += (await fs.stat(path.join(langDir, file))).size;
+	}
+	const langCount = (await shikiLanguages()).length;
+	console.log(`  vendor/shiki-langs/           ${langCount} grammars (${langFiles.length} files), ${(langBytes / 1024).toFixed(0)}kb`);
 }
 
 await fs.rm(out, { recursive: true, force: true });

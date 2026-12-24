@@ -61,6 +61,7 @@ rather than from `package.json`, so packages pulled in transitively are listed t
 | `katex`, `@vscode/markdown-it-katex` | MIT |
 | `dompurify` | MPL-2.0 OR Apache-2.0 |
 | `yaml` | ISC |
+| `@shikijs/core`, `@shikijs/engine-javascript`, `@shikijs/themes`, `@shikijs/langs` | MIT |
 | `@tauri-apps/api` | Apache-2.0 OR MIT |
 
 `mermaid` (MIT) brings its own tree:
